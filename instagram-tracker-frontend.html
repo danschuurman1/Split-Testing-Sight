@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instagram Split-Testing Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        .page { display: none; }
+        .page.active { display: block; }
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg mb-8">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <svg class="w-8 h-8 mr-3 text-purple-600" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zM5.838 12a6.162 6.162 0 1 1 12.324 0 6.162 6.162 0 0 1-12.324 0zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm4.965-10.405a1.44 1.44 0 1 1 2.881.001 1.44 1.44 0 0 1-2.881-.001z"/>
+                    </svg>
+                    <h1 class="text-xl font-bold text-gray-800">Split-Testing Tracker</h1>
+                </div>
+                <div class="flex space-x-1">
+                    <button onclick="showPage('analyze')" class="nav-btn px-4 py-2 rounded-lg hover:bg-purple-100 transition" id="analyze-btn">Analyze</button>
+                    <button onclick="showPage('input')" class="nav-btn px-4 py-2 rounded-lg hover:bg-purple-100 transition" id="input-btn">Input</button>
+                    <button onclick="showPage('data')" class="nav-btn px-4 py-2 rounded-lg hover:bg-purple-100 transition" id="data-btn">Data</button>
+                    <button onclick="showPage('add')" class="nav-btn px-4 py-2 rounded-lg hover:bg-purple-100 transition" id="add-btn">Add Account</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4">
+        <!-- Analyze Page -->
+        <div id="analyze-page" class="page active">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">Performance Analysis</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Comparison Mode</label>
+                        <select id="comparison-mode" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" onchange="updateComparisonOptions()">
+                            <option value="strategy">Compare by Strategy</option>
+                            <option value="account">Compare by Account</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Select Items</label>
+                        <select id="comparison-items" multiple class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" size="3">
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="runComparison()" class="w-full bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition">
+                            Analyze
+                        </button>
+                    </div>
+                </div>
+
+                <div id="analysis-results" class="mt-6"></div>
+                <canvas id="comparison-chart" class="mt-6" style="display:none;"></canvas>
+            </div>
+        </div>
+
+        <!-- Input Page -->
+        <div id="input-page" class="page">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">Daily Activity Input</h2>
+                
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">Select Account</label>
+                    <div class="flex gap-2">
+                        <select id="account-select" class="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" onchange="loadAccountData()">
+                            <option value="">Choose an account...</option>
+                        </select>
+                        <button onclick="previousAccount()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">←</button>
+                        <button onclick="nextAccount()" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300">→</button>
+                    </div>
+                </div>
+
+                <div id="account-info" class="hidden">
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
+                        <div><span class="font-semibold">Password:</span> <span id="info-password"></span></div>
+                        <div><span class="font-semibold">Strategy:</span> <span id="info-strategy"></span></div>
+                        <div><span class="font-semibold">Account Age:</span> <span id="info-age"></span> days</div>
+                        <div><span class="font-semibold">Current Day:</span> <span id="info-day"></span></div>
+                        <div><span class="font-semibold">Status:</span> <span id="info-status" class="text-green-600"></span></div>
+                        <div><span class="font-semibold">Proxy:</span> <span id="info-proxy"></span></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h3 class="font-semibold text-blue-800 mb-2">Follows</h3>
+                            <div class="flex items-center justify-between">
+                                <button onclick="adjustValue('follows', -1)" class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600">-</button>
+                                <span id="follows-count" class="text-2xl font-bold">0</span>
+                                <button onclick="adjustValue('follows', 1)" class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600">+</button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-pink-50 p-4 rounded-lg">
+                            <h3 class="font-semibold text-pink-800 mb-2">Likes</h3>
+                            <div class="flex items-center justify-between">
+                                <button onclick="adjustValue('likes', -1)" class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600">-</button>
+                                <span id="likes-count" class="text-2xl font-bold">0</span>
+                                <button onclick="adjustValue('likes', 1)" class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600">+</button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-yellow-50 p-4 rounded-lg">
+                            <h3 class="font-semibold text-yellow-800 mb-2">Comments</h3>
+                            <div class="flex items-center justify-between">
+                                <button onclick="adjustValue('comments', -1)" class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600">-</button>
+                                <span id="comments-count" class="text-2xl font-bold">0</span>
+                                <button onclick="adjustValue('comments', 1)" class="px-3 py-1 bg-green-500 text-white rounded hover:bg-green-600">+</button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <h3 class="font-semibold text-green-800 mb-2">Timer</h3>
+                            <div class="text-center">
+                                <span id="timer-display" class="text-2xl font-bold block mb-2">00:00</span>
+                                <button id="timer-btn" onclick="toggleTimer()" class="px-4 py-1 bg-green-500 text-white rounded hover:bg-green-600">Start</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-center gap-4">
+                        <button onclick="updateAccountData()" class="px-6 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-semibold">
+                            Update Account
+                        </button>
+                        <button onclick="resetCurrentValues()" class="px-6 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition">
+                            Reset Values
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Page -->
+        <div id="data-page" class="page">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-gray-800">Complete Dataset</h2>
+                    <button onclick="exportToCSV()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                        Download CSV
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table id="data-table" class="min-w-full table-auto">
+                        <thead class="bg-gray-100">
+                            <tr id="data-headers"></tr>
+                        </thead>
+                        <tbody id="data-body" class="divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Account Page -->
+        <div id="add-page" class="page">
+            <div class="bg-white rounded-lg shadow-md p-6 max-w-2xl mx-auto">
+                <h2 class="text-2xl font-bold mb-6 text-gray-800">Add New Account</h2>
+                
+                <form id="add-account-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">User ID</label>
+                        <input type="text" id="new-user-id" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="@username">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Password</label>
+                        <input type="password" id="new-password" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Strategy</label>
+                        <input type="text" id="new-strategy" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="e.g., Strategy A">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Account Start Date</label>
+                        <input type="date" id="new-start-date" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Proxy Type</label>
+                            <select id="new-proxy-type" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                <option value="Residential">Residential</option>
+                                <option value="Datacenter">Datacenter</option>
+                                <option value="Mobile">Mobile</option>
+                                <option value="None">None</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Proxy ID</label>
+                            <input type="text" id="new-proxy-id" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Proxy Password</label>
+                        <input type="password" id="new-proxy-password" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                    </div>
+                    
+                    <button type="submit" class="w-full py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition font-semibold">
+                        Add Account
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Messages -->
+    <div id="status-message" class="fixed bottom-4 right-4 hidden px-6 py-3 rounded-lg shadow-lg transition-all"></div>
+
+    <script>
+        // API Configuration - Update this with your backend URL
+        const API_URL = 'http://localhost:8000/api';  // Change to your deployed backend URL
+        
+        // Global State
+        let currentAccountData = null;
+        let timerInterval = null;
+        let timerStartTime = null;
+        let timerElapsed = 0;
+        let currentValues = {
+            follows: 0,
+            likes: 0,
+            comments: 0,
+            time_on_app: 0
+        };
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadAccounts();
+            loadStrategies();
+            setupFormHandlers();
+            setActiveNavButton('analyze-btn');
+        });
+        
+        // Navigation
+        function showPage(page) {
+            const pages = document.querySelectorAll('.page');
+            pages.forEach(p => p.classList.remove('active'));
+            document.getElementById(`${page}-page`).classList.add('active');
+            
+            // Update nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-purple-600', 'text-white');
+            });
+            document.getElementById(`${page}-btn`).classList.add('bg-purple-600', 'text-white');
+            
+            // Load data for specific pages
+            if (page === 'data') {
+                loadDataTable();
+            }
+        }
+        
+        function setActiveNavButton(btnId) {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-purple-600', 'text-white');
+            });
+            document.getElementById(btnId).classList.add('bg-purple-600', 'text-white');
+        }
+        
+        // Status Messages
+        function showStatus(message, type = 'success') {
+            const statusEl = document.getElementById('status-message');
+            statusEl.textContent = message;
+            statusEl.className = `fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg transition-all ${
+                type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
+            }`;
+            statusEl.classList.remove('hidden');
+            
+            setTimeout(() => {
+                statusEl.classList.add('hidden');
+            }, 3000);
+        }
+        
+        // Analyze Page Functions
+        async function loadStrategies() {
+            try {
+                const response = await fetch(`${API_URL}/strategies`);
+                const data = await response.json();
+                updateComparisonOptions();
+            } catch (error) {
+                console.error('Error loading strategies:', error);
+            }
+        }
+        
+        async function updateComparisonOptions() {
+            const mode = document.getElementById('comparison-mode').value;
+            const select = document.getElementById('comparison-items');
+            select.innerHTML = '';
+            
+            try {
+                if (mode === 'strategy') {
+                    const response = await fetch(`${API_URL}/strategies`);
+                    const data = await response.json();
+                    data.strategies.forEach(strategy => {
+                        const option = document.createElement('option');
+                        option.value = strategy;
+                        option.textContent = strategy;
+                        select.appendChild(option);
+                    });
+                } else {
+                    const response = await fetch(`${API_URL}/accounts`);
+                    const data = await response.json();
+                    data.accounts.forEach(account => {
+                        const option = document.createElement('option');
+                        option.value = account;
+                        option.textContent = account;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error updating comparison options:', error);
+            }
+        }
+        
+        async function runComparison() {
+            const mode = document.getElementById('comparison-mode').value;
+            const select = document.getElementById('comparison-items');
+            const selected = Array.from(select.selectedOptions).map(opt => opt.value);
+            
+            if (selected.length === 0) {
+                showStatus('Please select at least one item to compare', 'error');
+                return;
+            }
+            
+            const resultsDiv = document.getElementById('analysis-results');
+            resultsDiv.innerHTML = '<div class="flex justify-center"><div class="loader"></div></div>';
+            
+            try {
+                const data = [];
+                
+                if (mode === 'strategy') {
+                    for (const strategy of selected) {
+                        const response = await fetch(`${API_URL}/strategy_data/${strategy}`);
+                        const strategyData = await response.json();
+                        data.push(strategyData);
+                    }
+                } else {
+                    for (const account of selected) {
+                        const response = await fetch(`${API_URL}/user_data/${account}`);
+                        const accountData = await response.json();
+                        data.push(accountData);
+                    }
+                }
+                
+                displayComparisonResults(data, mode);
+                createComparisonChart(data, mode);
+                
+            } catch (error) {
+                console.error('Error running comparison:', error);
+                resultsDiv.innerHTML = '<p class="text-red-500">Error loading comparison data</p>';
+            }
+        }
+        
+        function displayComparisonResults(data, mode) {
+            const resultsDiv = document.getElementById('analysis-results');
+            let html = '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">';
+            
+            data.forEach(item => {
+                if (mode === 'strategy') {
+                    const avgData = calculateAverages(item.daily_averages);
+                    html += `
+                        <div class="bg-gradient-to-br from-purple-50 to-pink-50 p-4 rounded-lg border border-purple-200">
+                            <h3 class="font-bold text-lg mb-2">${item.strategy}</h3>
+                            <p class="text-sm text-gray-600 mb-3">${item.account_count} accounts</p>
+                            <div class="space-y-1 text-sm">
+                                <p>Avg Follows: <span class="font-semibold">${avgData.follows.toFixed(1)}/day</span></p>
+                                <p>Avg Likes: <span class="font-semibold">${avgData.likes.toFixed(1)}/day</span></p>
+                                <p>Avg Comments: <span class="font-semibold">${avgData.comments.toFixed(1)}/day</span></p>
+                                <p>Avg Total: <span class="font-semibold">${avgData.total.toFixed(1)}/day</span></p>
+                                <p>Avg Time: <span class="font-semibold">${avgData.time.toFixed(1)} min/day</span></p>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const avgData = calculateAccountAverages(item.days_data);
+                    html += `
+                        <div class="bg-gradient-to-br from-blue-50 to-green-50 p-4 rounded-lg border border-blue-200">
+                            <h3 class="font-bold text-lg mb-2">${item.user_id}</h3>
+                            <p class="text-sm text-gray-600 mb-3">Strategy: ${item.strategy}</p>
+                            <div class="space-y-1 text-sm">
+                                <p>Avg Follows: <span class="font-semibold">${avgData.follows.toFixed(1)}/day</span></p>
+                                <p>Avg Likes: <span class="font-semibold">${avgData.likes.toFixed(1)}/day</span></p>
+                                <p>Avg Comments: <span class="font-semibold">${avgData.comments.toFixed(1)}/day</span></p>
+                                <p>Avg Total: <span class="font-semibold">${avgData.total.toFixed(1)}/day</span></p>
+                                <p>Avg Time: <span class="font-semibold">${avgData.time.toFixed(1)} min/day</span></p>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            
+            html += '</div>';
+            
+            // Add detailed table
+            html += '<h3 class="text-lg font-bold mb-3">Daily Breakdown</h3>';
+            html += '<div class="overflow-x-auto"><table class="min-w-full table-auto text-sm">';
+            html += '<thead class="bg-gray-100"><tr><th class="px-2 py-1">Day</th>';
+            
+            data.forEach(item => {
+                const name = mode === 'strategy' ? item.strategy : item.user_id;
+                html += `<th class="px-2 py-1" colspan="5">${name}</th>`;
+            });
+            html += '</tr><tr><th></th>';
+            
+            data.forEach(() => {
+                html += '<th class="px-1">F</th><th class="px-1">L</th><th class="px-1">C</th><th class="px-1">T</th><th class="px-1">⏱</th>';
+            });
+            html += '</tr></thead><tbody>';
+            
+            // Show first 30 days
+            for (let day = 0; day < 30; day++) {
+                html += `<tr class="${day % 2 === 0 ? 'bg-gray-50' : ''}"><td class="px-2 py-1 font-medium">Day ${day + 1}</td>`;
+                
+                data.forEach(item => {
+                    const dayData = mode === 'strategy' ? item.daily_averages[day] : item.days_data[day];
+                    if (dayData) {
+                        const follows = mode === 'strategy' ? dayData.avg_follows.toFixed(0) : dayData.follows;
+                        const likes = mode === 'strategy' ? dayData.avg_likes.toFixed(0) : dayData.likes;
+                        const comments = mode === 'strategy' ? dayData.avg_comments.toFixed(0) : dayData.comments;
+                        const total = mode === 'strategy' ? dayData.avg_total_actions.toFixed(0) : dayData.total_actions;
+                        const time = mode === 'strategy' ? dayData.avg_time_on_app.toFixed(0) : dayData.time_on_app;
+                        
+                        html += `<td class="px-1 text-center">${follows}</td>`;
+                        html += `<td class="px-1 text-center">${likes}</td>`;
+                        html += `<td class="px-1 text-center">${comments}</td>`;
+                        html += `<td class="px-1 text-center font-semibold">${total}</td>`;
+                        html += `<td class="px-1 text-center">${time}</td>`;
+                    } else {
+                        html += '<td colspan="5"></td>';
+                    }
+                });
+                html += '</tr>';
+            }
+            
+            html += '</tbody></table></div>';
+            resultsDiv.innerHTML = html;
+        }
+        
+        function calculateAverages(dailyData) {
+            let totals = { follows: 0, likes: 0, comments: 0, total: 0, time: 0 };
+            let count = 0;
+            
+            dailyData.forEach(day => {
+                if (day.avg_total_actions > 0) {
+                    totals.follows += day.avg_follows;
+                    totals.likes += day.avg_likes;
+                    totals.comments += day.avg_comments;
+                    totals.total += day.avg_total_actions;
+                    totals.time += day.avg_time_on_app;
+                    count++;
+                }
+            });
+            
+            if (count === 0) return totals;
+            
+            return {
+                follows: totals.follows / count,
+                likes: totals.likes / count,
+                comments: totals.comments / count,
+                total: totals.total / count,
+                time: totals.time / count
+            };
+        }
+        
+        function calculateAccountAverages(daysData) {
+            let totals = { follows: 0, likes: 0, comments: 0, total: 0, time: 0 };
+            let count = 0;
+            
+            daysData.forEach(day => {
+                if (day.total_actions > 0) {
+                    totals.follows += day.follows;
+                    totals.likes += day.likes;
+                    totals.comments += day.comments;
+                    totals.total += day.total_actions;
+                    totals.time += day.time_on_app;
+                    count++;
+                }
+            });
+            
+            if (count === 0) return totals;
+            
+            return {
+                follows: totals.follows / count,
+                likes: totals.likes / count,
+                comments: totals.comments / count,
+                total: totals.total / count,
+                time: totals.time / count
+            };
+        }
+        
+        function createComparisonChart(data, mode) {
+            const canvas = document.getElementById('comparison-chart');
+            canvas.style.display = 'block';
+            
+            const ctx = canvas.getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (window.comparisonChart) {
+                window.comparisonChart.destroy();
+            }
+            
+            const datasets = [];
+            const colors = ['rgb(147, 51, 234)', 'rgb(59, 130, 246)', 'rgb(16, 185, 129)', 'rgb(245, 158, 11)', 'rgb(239, 68, 68)'];
+            
+            data.forEach((item, index) => {
+                const name = mode === 'strategy' ? item.strategy : item.user_id;
+                const dayData = mode === 'strategy' ? item.daily_averages : item.days_data;
+                
+                datasets.push({
+                    label: name,
+                    data: dayData.slice(0, 30).map(d => 
+                        mode === 'strategy' ? d.avg_total_actions : d.total_actions
+                    ),
+                    borderColor: colors[index % colors.length],
+                    backgroundColor: colors[index % colors.length] + '20',
+                    tension: 0.1
+                });
+            });
+            
+            window.comparisonChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 30}, (_, i) => `Day ${i + 1}`),
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Total Actions Over Time'
+                        },
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Total Actions'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Input Page Functions
+        async function loadAccounts() {
+            try {
+                const response = await fetch(`${API_URL}/accounts`);
+                const data = await response.json();
+                
+                const select = document.getElementById('account-select');
+                select.innerHTML = '<option value="">Choose an account...</option>';
+                
+                data.accounts.forEach(account => {
+                    const option = document.createElement('option');
+                    option.value = account;
+                    option.textContent = account;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading accounts:', error);
+            }
+        }
+        
+        async function loadAccountData() {
+            const userId = document.getElementById('account-select').value;
+            if (!userId) {
+                document.getElementById('account-info').classList.add('hidden');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_URL}/user_data/${userId}`);
+                currentAccountData = await response.json();
+                
+                // Display account info
+                document.getElementById('info-password').textContent = currentAccountData.password || 'N/A';
+                document.getElementById('info-strategy').textContent = currentAccountData.strategy || 'N/A';
+                document.getElementById('info-age').textContent = currentAccountData.account_age || 0;
+                document.getElementById('info-day').textContent = currentAccountData.current_day || 1;
+                document.getElementById('info-status').textContent = 'Active';
+                document.getElementById('info-proxy').textContent = currentAccountData.proxy_type || 'None';
+                
+                // Reset current values
+                resetCurrentValues();
+                
+                // Show the account info section
+                document.getElementById('account-info').classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Error loading account data:', error);
+                showStatus('Error loading account data', 'error');
+            }
+        }
+        
+        function adjustValue(type, delta) {
+            currentValues[type] = Math.max(0, currentValues[type] + delta);
+            document.getElementById(`${type}-count`).textContent = currentValues[type];
+        }
+        
+        function toggleTimer() {
+            const btn = document.getElementById('timer-btn');
+            
+            if (timerInterval) {
+                // Stop timer
+                clearInterval(timerInterval);
+                timerInterval = null;
+                
+                // Calculate elapsed time in minutes
+                const elapsed = Math.floor((Date.now() - timerStartTime) / 1000);
+                timerElapsed += elapsed;
+                currentValues.time_on_app = Math.floor(timerElapsed / 60);
+                
+                btn.textContent = 'Start';
+                btn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                btn.classList.add('bg-green-500', 'hover:bg-green-600');
+            } else {
+                // Start timer
+                timerStartTime = Date.now();
+                
+                timerInterval = setInterval(() => {
+                    const totalSeconds = timerElapsed + Math.floor((Date.now() - timerStartTime) / 1000);
+                    const minutes = Math.floor(totalSeconds / 60);
+                    const seconds = totalSeconds % 60;
+                    document.getElementById('timer-display').textContent = 
+                        `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                }, 1000);
+                
+                btn.textContent = 'Stop';
+                btn.classList.remove('bg-green-500', 'hover:bg-green-600');
+                btn.classList.add('bg-red-500', 'hover:bg-red-600');
+            }
+        }
+        
+        async function updateAccountData() {
+            if (!currentAccountData) {
+                showStatus('Please select an account first', 'error');
+                return;
+            }
+            
+            // Stop timer if running
+            if (timerInterval) {
+                toggleTimer();
+            }
+            
+            const updateData = {
+                user_id: currentAccountData.user_id,
+                day: currentAccountData.current_day,
+                follows: currentValues.follows,
+                likes: currentValues.likes,
+                comments: currentValues.comments,
+                time_on_app: currentValues.time_on_app,
+                account_status: 'Active'
+            };
+            
+            try {
+                const response = await fetch(`${API_URL}/update_user_data`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(updateData)
+                });
+                
+                if (response.ok) {
+                    showStatus('Account updated successfully', 'success');
+                    resetCurrentValues();
+                    loadAccountData(); // Reload to show updated data
+                } else {
+                    throw new Error('Failed to update');
+                }
+            } catch (error) {
+                console.error('Error updating account:', error);
+                showStatus('Error updating account data', 'error');
+            }
+        }
+        
+        function resetCurrentValues() {
+            currentValues = {
+                follows: 0,
+                likes: 0,
+                comments: 0,
+                time_on_app: 0
+            };
+            
+            document.getElementById('follows-count').textContent = '0';
+            document.getElementById('likes-count').textContent = '0';
+            document.getElementById('comments-count').textContent = '0';
+            document.getElementById('timer-display').textContent = '00:00';
+            
+            // Reset timer
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            timerElapsed = 0;
+            
+            const btn = document.getElementById('timer-btn');
+            btn.textContent = 'Start';
+            btn.classList.remove('bg-red-500', 'hover:bg-red-600');
+            btn.classList.add('bg-green-500', 'hover:bg-green-600');
+        }
+        
+        function previousAccount() {
+            const select = document.getElementById('account-select');
+            if (select.selectedIndex > 1) {
+                select.selectedIndex--;
+                loadAccountData();
+            }
+        }
+        
+        function nextAccount() {
+            const select = document.getElementById('account-select');
+            if (select.selectedIndex < select.options.length - 1) {
+                select.selectedIndex++;
+                loadAccountData();
+            }
+        }
+        
+        // Data Page Functions
+        async function loadDataTable() {
+            try {
+                const response = await fetch(`${API_URL}/all_data`);
+                const result = await response.json();
+                
+                const headers = document.getElementById('data-headers');
+                const body = document.getElementById('data-body');
+                
+                // Clear existing content
+                headers.innerHTML = '';
+                body.innerHTML = '';
+                
+                // Add headers
+                result.data[0].forEach(header => {
+                    const th = document.createElement('th');
+                    th.className = 'px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                    th.textContent = header;
+                    headers.appendChild(th);
+                });
+                
+                // Add data rows (skip header row)
+                for (let i = 1; i < Math.min(result.data.length, 100); i++) {
+                    const tr = document.createElement('tr');
+                    tr.className = i % 2 === 0 ? 'bg-gray-50' : '';
+                    
+                    result.data[i].forEach((cell, index) => {
+                        const td = document.createElement('td');
+                        td.className = 'px-4 py-2 whitespace-nowrap text-sm text-gray-900';
+                        td.textContent = cell || '';
+                        tr.appendChild(td);
+                    });
+                    
+                    body.appendChild(tr);
+                }
+            } catch (error) {
+                console.error('Error loading data table:', error);
+                showStatus('Error loading data', 'error');
+            }
+        }
+        
+        async function exportToCSV() {
+            try {
+                window.open(`${API_URL}/export_csv`, '_blank');
+                showStatus('CSV export started', 'success');
+            } catch (error) {
+                console.error('Error exporting CSV:', error);
+                showStatus('Error exporting data', 'error');
+            }
+        }
+        
+        // Add Account Page Functions
+        function setupFormHandlers() {
+            const form = document.getElementById('add-account-form');
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const accountData = {
+                    user_id: document.getElementById('new-user-id').value,
+                    password: document.getElementById('new-password').value,
+                    strategy: document.getElementById('new-strategy').value,
+                    account_start_date: document.getElementById('new-start-date').value,
+                    proxy_type: document.getElementById('new-proxy-type').value,
+                    proxy_id: document.getElementById('new-proxy-id').value || '',
+                    proxy_password: document.getElementById('new-proxy-password').value || ''
+                };
+                
+                try {
+                    const response = await fetch(`${API_URL}/add_account`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(accountData)
+                    });
+                    
+                    if (response.ok) {
+                        showStatus('Account added successfully', 'success');
+                        form.reset();
+                        loadAccounts(); // Reload accounts list
+                    } else {
+                        throw new Error('Failed to add account');
+                    }
+                } catch (error) {
+                    console.error('Error adding account:', error);
+                    showStatus('Error adding account', 'error');
+                }
+            });
+        }
+    </script>
+</body>
+</html>
